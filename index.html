@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+<link rel="manifest" href="manifest.webmanifest">
+<title>My Game Library</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#151d31;--muted:#9aa7bd;--line:#29344b;--accent:#8b9cff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4f6fb;font:16px system-ui,-apple-system,sans-serif}
+header{padding:22px 18px 12px;position:sticky;top:0;background:#0b1020ee;backdrop-filter:blur(12px);z-index:2}
+h1{font-size:24px;margin:0 0 5px}.sub{color:var(--muted);font-size:13px}
+main{padding:10px 16px 100px;max-width:760px;margin:auto}
+button,.btn{border:0;border-radius:12px;padding:11px 14px;background:var(--accent);color:#10172a;font-weight:700;font-size:14px}
+button.secondary{background:#29344b;color:#f4f6fb}button.danger{background:#5b2735;color:#fff}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.cover{width:100%;aspect-ratio:4/3;object-fit:cover;background:#222d43;display:block}
+.cardbody{padding:11px}.name{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.small{color:var(--muted);font-size:12px;margin-top:4px}
+input,textarea{width:100%;background:#0e1526;color:#fff;border:1px solid var(--line);border-radius:10px;padding:12px;font:inherit;margin:6px 0 12px}
+label{font-size:13px;color:var(--muted)}.hidden{display:none!important}
+.panel{background:var(--panel);border:1px solid var(--line);padding:14px;border-radius:16px;margin:12px 0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.thumbgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.thumb{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;background:#222d43}
+.shot{background:#10182a;padding:8px;border-radius:12px}
+.shot img{width:100%;border-radius:8px;display:block}
+.shot small{color:var(--muted)}
+.back{margin:0 0 12px}
+@media(min-width:600px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header><h1>My Game Library</h1><div class="sub">你的私人遊戲收藏與截圖資料庫</div></header>
+<main>
+<section id="home">
+<div class="actions"><button id="addGame">＋ 新增遊戲</button><button class="secondary" id="export">匯出備份</button><label class="btn secondary" for="importFile">匯入備份</label><input id="importFile" class="hidden" type="file" accept="application/json"></div>
+<div id="games" class="grid"></div>
+<p id="empty" class="sub">目前還沒有遊戲，點擊「新增遊戲」開始建立收藏。</p>
+</section>
+<section id="detail" class="hidden">
+<button class="secondary back" id="back">← 返回收藏</button>
+<div class="panel"><div class="row"><img id="detailCover" class="cover" style="width:92px;border-radius:10px;aspect-ratio:1"><div style="flex:1"><h2 id="detailName" style="margin:0"></h2><div id="detailCount" class="small"></div></div></div>
+<div class="actions"><button id="editGame" class="secondary">編輯遊戲</button><button id="addShots">匯入截圖</button><input id="shotFiles" class="hidden" type="file" accept="image/*" multiple></div></div>
+<div id="shots" class="grid"></div>
+</section>
+</main>
+<dialog id="gameDialog" style="background:#151d31;color:white;border:1px solid #39445b;border-radius:16px;width:min(92%,480px)">
+<form method="dialog" id="gameForm"><h2 id="dialogTitle">新增遊戲</h2>
+<label>遊戲名稱</label><input id="gameName" required placeholder="例如：薩爾達傳說 王國之淚">
+<label>封面圖片（可選）</label><input id="gameCover" type="file" accept="image/*">
+<div class="actions"><button value="cancel" class="secondary">取消</button><button id="saveGame" value="default">儲存</button></div></form></dialog>
+<script>
+const DB='mgl-v1';let games=[],active=null,editId=null;
+const $=id=>document.getElementById(id);
+function load(){try{games=JSON.parse(localStorage.getItem(DB)||'[]')}catch{games=[]}render()}
+function save(){localStorage.setItem(DB,JSON.stringify(games))}
+function id(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function render(){ $('games').innerHTML='';$('empty').classList.toggle('hidden',games.length>0);
+games.forEach(g=>{let c=document.createElement('article');c.className='card';c.innerHTML=`<img class="cover"><div class="cardbody"><div class="name"></div><div class="small">${g.shots.length} 張截圖</div></div>`;c.querySelector('img').src=g.cover||'';c.querySelector('.name').textContent=g.name;c.onclick=()=>openGame(g.id);$('games').append(c)})}
+function openGame(gid){active=games.find(g=>g.id===gid);if(!active)return;$('home').classList.add('hidden');$('detail').classList.remove('hidden');$('detailName').textContent=active.name;$('detailCover').src=active.cover||'';$('detailCount').textContent=active.shots.length+' 張截圖';renderShots()}
+function renderShots(){let box=$('shots');box.innerHTML='';active.shots.sort((a,b)=>b.date-a.date);active.shots.forEach(s=>{let d=document.createElement('div');d.className='shot';let im=document.createElement('img');im.src=s.data;let sm=document.createElement('small');sm.textContent=new Date(s.date).toLocaleString('zh-TW');let note=document.createElement('textarea');note.placeholder='新增備註…';note.value=s.note||'';note.onchange=()=>{s.note=note.value;save()};let del=document.createElement('button');del.className='danger';del.textContent='刪除';del.onclick=()=>{if(confirm('確定刪除此截圖？')){active.shots=active.shots.filter(x=>x.id!==s.id);save();openGame(active.id)}};d.append(im,sm,note,del);box.append(d)});$('detailCount').textContent=active.shots.length+' 張截圖'}
+$('addGame').onclick=()=>{editId=null;$('dialogTitle').textContent='新增遊戲';$('gameName').value='';$('gameCover').value='';$('gameDialog').showModal()};
+$('editGame').onclick=()=>{editId=active.id;$('dialogTitle').textContent='編輯遊戲';$('gameName').value=active.name;$('gameCover').value='';$('gameDialog').showModal()};
+$('gameForm').onsubmit=async e=>{if(e.submitter?.value==='cancel')return;e.preventDefault();let name=$('gameName').value.trim();if(!name)return;let cover=editId?games.find(g=>g.id===editId).cover:'';let f=$('gameCover').files[0];if(f)cover=await readFile(f);if(editId){let g=games.find(g=>g.id===editId);g.name=name;g.cover=cover}else games.push({id:id(),name,cover,shots:[]});save();$('gameDialog').close();render();if(editId)openGame(editId)};
+function readFile(f){return new Promise((res,rej)=>{let r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)})}
+$('addShots').onclick=()=>$('shotFiles').click();
+$('shotFiles').onchange=async e=>{for(let f of e.target.files){if(!f.type.startsWith('image/'))continue;active.shots.push({id:id(),data:await readFile(f),date:f.lastModified||Date.now(),note:''})}save();e.target.value='';openGame(active.id)};
+$('back').onclick=()=>{$('detail').classList.add('hidden');$('home').classList.remove('hidden');render()};
+$('export').onclick=()=>{let blob=new Blob([JSON.stringify(games)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='my-game-library-backup.json';a.click();URL.revokeObjectURL(a.href)};
+$('importFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let data=JSON.parse(await f.text());if(!Array.isArray(data))throw 0;if(confirm('匯入會取代目前資料，確定繼續？')){games=data;save();render();alert('備份已匯入')}}catch{alert('檔案格式不正確')}e.target.value=''};
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+load();
+</script>
+</body></html>
